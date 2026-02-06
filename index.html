@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Suf's Secret Game</title>
+    <style>
+        body {
+            font-family: sans-serif;
+            background-color: white;
+            color: black;
+            margin: 0;
+            height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+        }
+
+        /* Standard Gray Button Style */
+        button {
+            background-color: #d3d3d3;
+            color: black;
+            border: 1px solid #a9a9a9;
+            padding: 8px 15px;
+            cursor: pointer;
+            border-radius: 4px;
+        }
+
+        button:hover {
+            background-color: #bebebe;
+        }
+
+        /* Yellow RNG Button */
+        #rng-btn {
+            background-color: #ffed4a;
+            border: 1px solid #d4c32e;
+            margin-top: 15px;
+            width: 100%;
+        }
+
+        /* Quad-Color Quiz Button */
+        #quiz-trigger-btn {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: linear-gradient(90deg, #ffed4a 25%, #90ee90 25%, #90ee90 50%, #add8e6 50%, #add8e6 75%, #cbc3e3 75%);
+            color: black;
+            font-weight: bold;
+            border: 1px solid #888;
+            padding: 10px 20px;
+        }
+
+        /* Top Left Hint */
+        #hint-area { position: absolute; top: 20px; left: 20px; }
+        #hint-display { display: none; background: #f0f0f0; padding: 10px; border: 1px solid #ccc; }
+
+        /* Placeholders */
+        #placeholder-text { position: absolute; right: 20px; top: 50%; transform: translateY(-50%); color: #888; }
+        #top-placeholder { position: absolute; top: 20px; left: 50%; transform: translateX(-50%); color: #888; }
+
+        /* Center Input Area */
+        .center-ui { text-align: center; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+        
+        /* Save/Delete Row */
+        .control-row { display: flex; gap: 10px; margin-bottom: 5px; }
+        
+        .input-row { display: flex; gap: 5px; }
+        input { padding: 10px; font-size: 16px; border: 1px solid #ccc; border-radius: 4px; width: 200px; }
+
+        /* Bottom Left View Secrets */
+        #view-secrets-btn { position: absolute; bottom: 20px; left: 20px; }
+
+        /* Bottom Right "?" Button */
+        #riddle-btn { position: absolute; bottom: 20px; right: 20px; padding: 10px 15px; font-weight: bold; font-size: 1.2em; }
+
+        /* Modals */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: white;
+            padding: 20px;
+            border: 2px solid #d3d3d3;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+            width: 400px;
+            z-index: 10;
+        }
+
+        .close-x { cursor: pointer; float: right; color: red; font-weight: bold; margin-left: 10px; }
+        .quiz-option { display: block; width: 100%; margin: 5px 0; text-align: left; }
+        .secret-row { border-bottom: 1px solid #eee; padding: 8px 0; font-family: monospace; }
+    </style>
+</head>
+<body>
+
+    <div id="hint-area">
+        <button onclick="document.getElementById('hint-display').style.display='block'">click me</button>
+        <div id="hint-display">
+            <span class="close-x" onclick="this.parentElement.style.display='none'">x</span>
+            input "coolboy64"
+        </div>
+    </div>
+
+    <div id="placeholder-text">- .... ...-- .-- ----- .-. .-.. -.. .- ... .-- . -.- -. ----- .-- .---- -</div>
+    <div id="top-placeholder">55 57 32 51 51 32 55 51 32 54 49 32 55 51 32 55 52 32 51 52 32 54 51 32 54 98
+</div>
+
+    <div class="center-ui">
+        <div class="control-row">
+            <button onclick="saveGame()">Save Game</button>
+            <button onclick="deleteProgress()" style="color: darkred;">Delete All Progress</button>
+        </div>
+
+        <div class="input-row">
+            <input type="text" id="secretInput" placeholder="input secret">
+            <button onclick="checkSecret()">enter</button>
+        </div>
+        <button id="rng-btn" onclick="rollRNG()">rng button</button>
+    </div>
+
+    <button id="view-secrets-btn" onclick="toggleModal('secrets-modal')">view secrets (0/9)</button>
+    <button id="quiz-trigger-btn" onclick="startQuiz()">the quiz</button>
+    <button id="riddle-btn" onclick="toggleModal('riddle-modal')">?</button>
+
+    <div id="quiz-modal" class="modal">
+        <span class="close-x" onclick="toggleModal('quiz-modal')">x</span>
+        <h3 id="q-title">Question 1</h3>
+        <p id="q-text"></p>
+        <div id="q-options"></div>
+    </div>
+
+    <div id="secrets-modal" class="modal">
+        <h3>Found Secrets</h3>
+        <div id="secrets-list">No secrets found yet.</div>
+        <br>
+        <button onclick="toggleModal('secrets-modal')" style="width:100%">Close</button>
+    </div>
+
+    <div id="riddle-modal" class="modal">
+        <span class="close-x" onclick="toggleModal('riddle-modal')">x</span>
+        <h3>Hint Note</h3>
+        <p>what is the background color of this game + the second digit from 0-9 + the nineteenth letter of the English alphabet+ first word of secret 1</p>
+    </div>
+
+    <script>
+        let foundSecrets = [];
+        const secretDb = {
+            "coolboy64": { name: "secret 1", difficulty: "1/10" },
+            "secret": { name: "secret 2", difficulty: "4.1/10" },
+            "TH3W0RLDASWEKN0W1T": { name: "secret 3", difficulty: "5.6/10" },
+            "youmustfa1l0nce": { name: "secret 4", difficulty: "4.1/10" },
+            "n3verg4mble": { name: "secret 5", difficulty: "3.3/10" },
+            "qu1zm4st3r": { name: "secret 6", difficulty: "5.3/10" },
+            "y3sast4ck": { name: "secret 7", difficulty: "6.7/10" },
+            "white1scool": { name: "secret 8", difficulty: "4.3/10" },
+            "all0fyourpr0gr3ss": { name: "secret 9", difficulty: "4.6/10" }
+        };
+
+        // --- Save/Load System ---
+        function saveGame() {
+            localStorage.setItem('secretGameSave', JSON.stringify(foundSecrets));
+            alert("Game Saved!");
+        }
+
+        function loadGame() {
+            const savedData = localStorage.getItem('secretGameSave');
+            if (savedData) {
+                foundSecrets = JSON.parse(savedData);
+            }
+            // Update UI regardless of whether data was found or not
+            updateSecretList();
+        }
+
+        function deleteProgress() {
+            const confirmDelete = confirm("are you sure? this will delete all0fyourpr0gr3ss");
+            if (confirmDelete) {
+                localStorage.removeItem('secretGameSave');
+                foundSecrets = [];
+                updateSecretList();
+                alert("Progress deleted.");
+            }
+        }
+
+        // --- Core Game Logic ---
+        function checkSecret() {
+            const input = document.getElementById('secretInput');
+            const code = input.value.trim();
+            if (secretDb[code]) {
+                if (!foundSecrets.find(s => s.code === code)) {
+                    foundSecrets.push({ code, name: secretDb[code].name, diff: secretDb[code].difficulty });
+                    updateSecretList();
+                    alert("Found: " + secretDb[code].name);
+                    saveGame(); 
+                } else alert("Already found.");
+            } else alert('incorrect code, try "youmustfa1l0nce"');
+            input.value = "";
+        }
+
+        function updateSecretList() {
+            const list = document.getElementById('secrets-list');
+            const totalSecrets = Object.keys(secretDb).length;
+            const foundCount = foundSecrets.length;
+
+            // Update Button Text
+            document.getElementById('view-secrets-btn').innerText = `view secrets (${foundCount}/${totalSecrets})`;
+
+            // Update List Content
+            list.innerHTML = foundCount ? "" : "No secrets found yet.";
+            
+            foundSecrets.sort((a, b) => parseInt(a.name.split(' ')[1]) - parseInt(b.name.split(' ')[1]));
+            
+            foundSecrets.forEach(s => {
+                const item = document.createElement('div');
+                item.className = 'secret-row';
+                item.innerText = `${s.name}, ${s.code}, ${s.diff}`;
+                list.appendChild(item);
+            });
+        }
+
+        function rollRNG() {
+            if (Math.random() < 0.25) alert('Success! Code: "n3verg4mble"');
+            else alert('you got nothing');
+        }
+
+        // --- Quiz Logic ---
+        let currentQuestion = 0;
+        const quizData = [
+            { q: "What coding language was this game created in?", a: [ {t: "a) python", c: false}, {t: "b) html", c: true}, {t: "c) lua", c: false}, {t: "d) none of the above", c: false} ] },
+            { q: "Who created this game?", a: [ {t: "a) Suf", c: true}, {t: "b) David", c: false}, {t: "c) coolboy64", c: false}, {t: "d) none of the above", c: false} ] },
+            { q: "What year did World War One end?", a: [ {t: "a) 1917", c: false}, {t: "b) 1920", c: false}, {t: "c) 1918", c: true}, {t: "d) 1915", c: false} ] },
+            { q: "What disease killed 1/3 of Europe's population in the 1300s?", a: [ {t: "a) Covid 19", c: false}, {t: "b) Bubonic Plague", c: true}, {t: "c) Nipah Virus", c: false}, {t: "d) none of the above", c: false} ] },
+            { q: "What are the 3 most common colors you would find in a Star Wars lightsaber?", a: [ {t: "a) red, green, blue", c: true}, {t: "b) yellow, green, purple", c: false}, {t: "c) white, blue, yellow", c: false}, {t: "d) red, white, orange", c: false} ] },
+            { q: "What is the most famous Oasis song?", a: [ {t: "a) Don't Go Away", c: false}, {t: "b) Don't Look Back in Anger", c: false}, {t: "c) Slide Away", c: false}, {t: "d) Wonderwall", c: true} ] },
+            { q: "What do humans need to survive?", a: [ {t: "a) sleep", c: false}, {t: "b) food", c: false}, {t: "c) water", c: false}, {t: "d) all of the above", c: true} ] }
+        ];
+
+        function startQuiz() {
+            currentQuestion = 0;
+            document.getElementById('quiz-modal').style.display = 'block';
+            showQuestion();
+        }
+
+        function showQuestion() {
+            const data = quizData[currentQuestion];
+            document.getElementById('q-title').innerText = `Question ${currentQuestion + 1}`;
+            document.getElementById('q-text').innerText = data.q;
+            const optDiv = document.getElementById('q-options');
+            optDiv.innerHTML = '';
+            data.a.forEach(opt => {
+                const btn = document.createElement('button');
+                btn.className = 'quiz-option';
+                btn.innerText = opt.t;
+                btn.onclick = () => handleAnswer(opt.c);
+                optDiv.appendChild(btn);
+            });
+        }
+
+        function handleAnswer(isCorrect) {
+            if (isCorrect) {
+                currentQuestion++;
+                if (currentQuestion >= quizData.length) {
+                    alert('Quiz Complete! Code: "qu1zm4st3r"');
+                    toggleModal('quiz-modal');
+                } else showQuestion();
+            } else {
+                alert("wrong");
+                startQuiz(); 
+            }
+        }
+
+        function toggleModal(id) {
+            const el = document.getElementById(id);
+            el.style.display = (el.style.display === 'block') ? 'none' : 'block';
+        }
+
+        document.getElementById("secretInput").addEventListener("keypress", (e) => { if (e.key === "Enter") checkSecret(); });
+
+        loadGame();
+    </script>
+</body>
+</html>
